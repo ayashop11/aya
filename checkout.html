@@ -1,0 +1,63 @@
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إتمام الطلب</title>
+<link href="styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="container">
+<a href="index.html">← الرجوع للمتجر</a>
+<h2>إتمام الطلب (كاش)</h2>
+
+
+<div class="card">
+<label class="field">الاسم<input id="name" class="input"></label>
+<label class="field">الهاتف<input id="phone" class="input"></label>
+<label class="field">العنوان<textarea id="address" class="input"></textarea></label>
+<h3>ملخص السلة</h3>
+<ul id="summary" class="order-items"></ul>
+<button class="button" onclick="placeOrder()">تأكيد الطلب (استلام كاش عند التسليم)</button>
+</div>
+</div>
+
+
+<script type="module">
+import { supabase } from './supabase.js'
+
+
+const summaryEl = document.getElementById('summary');
+let cart = JSON.parse(localStorage.getItem('cart')||'[]');
+function render(){ summaryEl.innerHTML=''; cart.forEach(i=>{
+summaryEl.innerHTML += `<li>${i.name} — ${i.quantity} × ${i.price} = ${i.quantity*i.price} ج.م</li>`
+})}
+
+
+async function placeOrder(){
+const name = document.getElementById('name').value;
+const phone = document.getElementById('phone').value;
+const address = document.getElementById('address').value;
+if(!name||!phone||cart.length==0){ alert('اكد الاسم والرقم وتأكد أن السلة ليست فارغة'); return }
+
+
+// 1) إنشاء الطلب
+const { data: order, error } = await supabase.from('orders').insert([{ customer_name:name, phone, address }]).select().single();
+if(error){ alert('حدث خطأ'); return }
+
+
+// 2) إدخال عناصر الطلب
+const items = cart.map(i=>({ order_id: order.id, product_id: i.id, quantity: i.quantity }))
+await supabase.from('order_items').insert(items)
+
+
+// 3) مسح السلة
+localStorage.removeItem('cart')
+alert('تم إنشاء الطلب بنجاح!')
+location.href='index.html'
+}
+
+
+render();
+</script>
+</body>
+</html>x

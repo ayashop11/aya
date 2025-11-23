@@ -1,0 +1,205 @@
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الإدارة - AYA Beauty</title>
+<link href="styles.css" rel="stylesheet">
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+<h1>لوحة الإدارة</h1>
+<a class="button" href="index.html">عرض المتجر</a>
+</div>
+
+<!-- إضافة منتج -->
+<div class="card">
+<h3>إضافة منتج جديد</h3>
+<input id="p_name" class="input field" placeholder="اسم المنتج">
+<input id="p_price" class="input field" placeholder="السعر">
+<input id="p_image_file" type="file" class="field">
+<textarea id="p_desc" class="input field" placeholder="الوصف"></textarea>
+<button class="button" onclick="addProduct()">إضافة المنتج</button>
+</div>
+
+<h2 style="margin-top:18px">المنتجات</h2>
+<div id="products_list"></div>
+
+<h2 style="margin-top:18px">الطلبات</h2>
+<div id="orders_list"></div>
+
+</div> <!-- container -->
+
+<script type="module">
+import { supabase } from './supabase.js'
+
+const productsList = document.getElementById('products_list')
+const ordersList = document.getElementById('orders_list')
+
+
+// =======================
+// 1) إضافة منتج جديد
+// =======================
+async function addProduct(){
+    const name = document.getElementById('p_name').value
+    const price = document.getElementById('p_price').value
+    const desc = document.getElementById('p_desc').value
+    const fileInput = document.getElementById('p_image_file')
+
+    if(!name || !price || !fileInput.files.length){
+        alert("من فضلك أكمل جميع البيانات")
+        return
+    }
+
+    const file = fileInput.files[0]
+    const imageName = Date.now() + "_" + file.name
+
+    // رفع الصورة
+    const { data: uploadData, error: uploadError } = await supabase
+        .storage
+        .from("products")
+        .upload(imageName, file)
+
+    if(uploadError){
+        alert("خطأ أثناء رفع الصورة")
+        return
+    }
+
+    const imageUrl = supabase
+        .storage
+        .from("products")
+        .getPublicUrl(imageName).data.publicUrl
+
+    // إدخال بيانات المنتج في الجدول
+    const { error } = await supabase
+        .from("products")
+        .insert([
+            {
+                name,
+                price,
+                description: desc,
+                image: imageUrl
+            }
+        ])
+
+    if(error){
+        alert("حدث خطأ أثناء إضافة المنتج")
+        return
+    }
+
+    alert("تم إضافة المنتج بنجاح")
+    loadProducts()
+}
+
+
+
+// =======================
+// 2) تحميل المنتجات
+// =======================
+async function loadProducts(){
+    const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .order("id", { ascending: false })
+
+    productsList.innerHTML = ""
+
+    data.forEach(p => {
+        const box = document.createElement("div")
+        box.className = "card"
+
+        box.innerHTML = `
+            <h3>${p.name}</h3>
+            <img src="${p.image}" style="width:120px;border-radius:8px">
+            <p>السعر: ${p.price} جنيه</p>
+            <p>${p.description}</p>
+            <button class="danger" onclick="deleteProduct(${p.id})">حذف المنتج</button>
+        `
+        productsList.appendChild(box)
+    })
+}
+
+
+
+// =======================
+// 3) حذف منتج
+// =======================
+async function deleteProduct(id){
+    if(!confirm("هل أنت متأكد من الحذف؟")) return
+
+    const { error } = await supabase
+        .from("products")
+        .delete()
+        .eq("id", id)
+
+    if(error){
+        alert("حدث خطأ أثناء الحذف")
+        return
+    }
+
+    alert("تم حذف المنتج")
+    loadProducts()
+}
+
+
+
+// =======================
+// 4) تحميل الطلبات
+// =======================
+async function loadOrders(){
+    const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .order("id", { ascending: false })
+
+    ordersList.innerHTML = ""
+
+    data.forEach(o => {
+        const box = document.createElement("div")
+        box.className = "card"
+
+        box.innerHTML = `
+            <h3>طلب #${o.id}</h3>
+            <p><b>اسم العميل:</b> ${o.customer_name}</p>
+            <p><b>رقم الهاتف:</b> ${o.phone}</p>
+            <p><b>العنوان:</b> ${o.address}</p>
+            <p><b>المنتج:</b> ${o.product_name}</p>
+            <p><b>الكمية:</b> ${o.qty}</p>
+
+            <label>تغيير الحالة:</label>
+            <select onchange="updateStatus(${o.id}, this.value)">
+                <option value="جديد" ${o.status === "جديد" ? "selected":""}>جديد</option>
+                <option value="جار التحضير" ${o.status === "جار التحضير" ? "selected":""}>جار التحضير</option>
+                <option value="تم الشحن" ${o.status === "تم الشحن" ? "selected":""}>تم الشحن</option>
+                <option value="تم التسليم" ${o.status === "تم التسليم" ? "selected":""}>تم التسليم</option>
+            </select>
+        `
+        ordersList.appendChild(box)
+    })
+}
+
+
+
+// =======================
+// 5) تغيير حالة الطلب
+// =======================
+async function updateStatus(id, newStatus){
+    await supabase
+        .from("orders")
+        .update({ status: newStatus })
+        .eq("id", id)
+
+    alert("تم تحديث الحالة")
+}
+
+
+
+// تحميل المحتوى عند فتح الصفحة
+loadProducts()
+loadOrders()
+
+</script>
+
+</body>
+</html>

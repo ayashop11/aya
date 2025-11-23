@@ -1,0 +1,60 @@
+<html lang="ar" dir="rtl">
+<div class="container">
+<a href="index.html">← الرجوع للمتجر</a>
+<div id="product" class="card" style="margin-top:12px"></div>
+
+
+<h3>السلة</h3>
+<ul id="cart" class="order-items"></ul>
+<button class="button" onclick="goToCheckout()">إتمام الدفع (كاش)</button>
+</div>
+
+
+<script type="module">
+import { supabase } from './supabase.js'
+
+
+const params = new URLSearchParams(location.search);
+const id = params.get('id');
+const productEl = document.getElementById('product');
+const cartEl = document.getElementById('cart');
+
+
+let cart = JSON.parse(localStorage.getItem('cart')||'[]');
+function saveCart(){ localStorage.setItem('cart', JSON.stringify(cart)); renderCart(); }
+function renderCart(){ cartEl.innerHTML=''; cart.forEach(item=>{
+cartEl.innerHTML += `<li>${item.name} — ${item.quantity} × ${item.price} ج.م</li>`
+})}
+
+
+async function loadProduct(){
+const { data } = await supabase.from('products').select('*').eq('id', id).single();
+const p = data;
+productEl.innerHTML = `
+<img src="${p.image_url}">
+<h2>${p.name}</h2>
+<p>${p.description||''}</p>
+<p><strong>${p.price} ج.م</strong></p>
+<div style="margin-top:10px">
+<input id="qty" type="number" value="1" min="1" style="width:80px" />
+<button class="button" onclick="addToCart(${p.id},'${p.name.replace(/'/g,"\'")}',${p.price})">أضف للسلة</button>
+</div>
+`;
+}
+
+
+window.addToCart = function(id,name,price){
+const qty = Number(document.getElementById('qty').value||1)
+const found = cart.find(i=>i.id==id)
+if(found) found.quantity += qty; else cart.push({id,name,price,quantity:qty})
+saveCart(); alert('تم الإضافة للسلة')
+}
+
+
+function goToCheckout(){ location.href='checkout.html' }
+
+
+loadProduct(); renderCart();
+</script>
+</body>
+</html>
